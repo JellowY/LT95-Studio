@@ -144,6 +144,11 @@ public sealed partial class MainWindow : Window
         _toastTimer.Start();
     }
 
+    public void RefreshTrayBatteryIcon()
+    {
+        _tray.UpdateDeviceState(App.Hid.Status, App.Store.Data.Preferences.ShowBatteryTrayIcon);
+    }
+
     private void UpdateDeviceStatusUI(DeviceStatus st)
     {
         if (st.Connected)
@@ -168,6 +173,7 @@ public sealed partial class MainWindow : Window
             ToolTipService.SetToolTip(CompactStatusBadge, "未连接键盘（演示模式）");
             _tray.UpdateTooltip("LT95 Studio · 未连接（演示模式）");
         }
+        _tray.UpdateDeviceState(st, App.Store.Data.Preferences.ShowBatteryTrayIcon);
     }
 
     private void NavView_PaneOpening(NavigationView sender, object args)

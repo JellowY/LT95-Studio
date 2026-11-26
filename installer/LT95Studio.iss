@@ -1,5 +1,5 @@
 #define MyAppName "LT95 Studio"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "LT95 Studio"
 #define MyAppExeName "LT95Studio.exe"
 

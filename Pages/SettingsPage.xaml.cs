@@ -40,6 +40,7 @@ public sealed partial class SettingsPage : Page
         StartMinimizedCheck.IsChecked = prefs.StartMinimizedToTray;
         StartMinimizedCheck.IsEnabled = prefs.AutoStart;
         ExitBehaviorRadio.SelectedIndex = prefs.MinimizeToTray ? 0 : 1;
+        ShowBatteryTrayToggle.IsOn = prefs.ShowBatteryTrayIcon;
         AutoSyncTimeToggle.IsOn = prefs.AutoSyncTimeOnConnect;
         _suppress = false;
 
@@ -107,8 +108,10 @@ public sealed partial class SettingsPage : Page
     private void PrefToggle_Toggled(object sender, RoutedEventArgs e)
     {
         if (_suppress || !IsLoaded) return;
+        App.Store.Data.Preferences.ShowBatteryTrayIcon = ShowBatteryTrayToggle.IsOn;
         App.Store.Data.Preferences.AutoSyncTimeOnConnect = AutoSyncTimeToggle.IsOn;
         App.Store.Save();
+        App.CurrentWindow?.RefreshTrayBatteryIcon();
     }
 
     private async void ApplySystemBtn_Click(object sender, RoutedEventArgs e)

@@ -71,6 +71,8 @@
                             </RadioButtons>
                         </StackPanel>
 
+                        <ToggleSwitch x:Name="ShowBatteryTrayToggle" Header="在系统托盘显示实时电量图标" OnContent="开启" OffContent="关闭" Toggled="PrefToggle_Toggled" />
+
                         <ToggleSwitch x:Name="AutoSyncTimeToggle" Header="连接键盘时自动同步小屏时间" OnContent="开启" OffContent="关闭" Toggled="PrefToggle_Toggled" />
 
                         <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="8" Padding="12" Margin="0,4,0,0">

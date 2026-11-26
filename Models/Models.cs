@@ -103,6 +103,7 @@ public sealed class AppPreferences
     public bool AutoStart { get; set; }
     public bool StartMinimizedToTray { get; set; }
     public bool AutoSyncTimeOnConnect { get; set; } = true;
+    public bool ShowBatteryTrayIcon { get; set; } = true;
 }
 
 public sealed class KeyboardProfile

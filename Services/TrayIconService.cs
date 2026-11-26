@@ -1,9 +1,10 @@
 using System.Runtime.InteropServices;
+using LT95Studio.Models;
 
 namespace LT95Studio.Services;
 
 /// <summary>
-/// 轻量原生 Win32 系统托盘服务（Shell_NotifyIconW + 隐藏消息窗口）
+/// 轻量原生 Win32 系统托盘服务（Shell_NotifyIconW + 隐藏消息窗口 + 动态实时电量图标）
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
@@ -12,6 +13,7 @@ public sealed class TrayIconService : IDisposable
     private const uint WM_LBUTTONDBLCLK = 0x0203;
     private const uint WM_RBUTTONUP = 0x0205;
     private const uint WM_COMMAND = 0x0111;
+    private const uint WM_SETTINGCHANGE = 0x001A;
 
     private const uint NIM_ADD = 0x00000000;
     private const uint NIM_MODIFY = 0x00000001;
@@ -19,6 +21,10 @@ public sealed class TrayIconService : IDisposable
     private const uint NIF_MESSAGE = 0x00000001;
     private const uint NIF_ICON = 0x00000002;
     private const uint NIF_TIP = 0x00000004;
+
+    private const uint MF_STRING = 0x0000;
+    private const uint MF_GRAYED = 0x0001;
+    private const uint MF_SEPARATOR = 0x0800;
 
     private const int CMD_SHOW = 1001;
     private const int CMD_SYNC_TIME = 1002;
@@ -28,7 +34,18 @@ public sealed class TrayIconService : IDisposable
 
     private readonly IntPtr _hwnd;
     private readonly WndProcDelegate _wndProc;
+    private readonly IntPtr _defaultIcon;
+    private readonly bool _ownsDefaultIcon;
+    private IntPtr _dynamicIcon;
     private bool _added;
+
+    private bool _hasRendered;
+    private bool _showBatteryIcon;
+    private bool _lastConnected;
+    private ConnectionMode _lastMode;
+    private int? _lastBattery;
+    private bool _lastLightTaskbar;
+    private string _statusMenuText = "LT95 Studio · 未连接键盘";
 
     public event Action? ShowRequested;
     public event Action? SyncTimeRequested;
@@ -49,11 +66,19 @@ public sealed class TrayIconService : IDisposable
         _hwnd = CreateWindowEx(0, clsName, string.Empty, 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
 
         string icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-        IntPtr hIcon = File.Exists(icoPath)
-            ? LoadImage(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
+        IntPtr loadedIcon = File.Exists(icoPath)
+            ? LoadImage(IntPtr.Zero, icoPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE)
             : IntPtr.Zero;
-        if (hIcon == IntPtr.Zero)
-            hIcon = LoadIcon(IntPtr.Zero, new IntPtr(32512));
+        if (loadedIcon != IntPtr.Zero)
+        {
+            _defaultIcon = loadedIcon;
+            _ownsDefaultIcon = true;
+        }
+        else
+        {
+            _defaultIcon = LoadIcon(IntPtr.Zero, new IntPtr(32512));
+            _ownsDefaultIcon = false;
+        }
 
         var nid = new NOTIFYICONDATA
         {
@@ -62,7 +87,7 @@ public sealed class TrayIconService : IDisposable
             uID = 1,
             uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
             uCallbackMessage = WM_TRAY,
-            hIcon = hIcon,
+            hIcon = _defaultIcon,
             szTip = "LT95 Studio · 键盘控制中心"
         };
         _added = Shell_NotifyIcon(NIM_ADD, ref nid);
@@ -82,6 +107,76 @@ public sealed class TrayIconService : IDisposable
         Shell_NotifyIcon(NIM_MODIFY, ref nid);
     }
 
+    public void UpdateDeviceState(DeviceStatus status, bool showBatteryIcon)
+    {
+        if (!_added) return;
+
+        if (status.Connected)
+        {
+            string modeLabel = status.Mode == ConnectionMode.Usb ? "USB 有线" : "2.4G 无线";
+            _statusMenuText = status.Battery.HasValue
+                ? $"{status.ProductName} · {modeLabel} · 电量 {status.Battery}%"
+                : $"{status.ProductName} · {modeLabel}";
+        }
+        else
+        {
+            _statusMenuText = "LT95 Studio · 未连接键盘";
+        }
+
+        bool isLightTaskbar = BatteryTrayIconRenderer.IsSystemLightTaskbar();
+        if (_hasRendered &&
+            _showBatteryIcon == showBatteryIcon &&
+            _lastConnected == status.Connected &&
+            _lastMode == status.Mode &&
+            _lastBattery == status.Battery &&
+            _lastLightTaskbar == isLightTaskbar)
+        {
+            return;
+        }
+
+        _hasRendered = true;
+        _showBatteryIcon = showBatteryIcon;
+        _lastConnected = status.Connected;
+        _lastMode = status.Mode;
+        _lastBattery = status.Battery;
+        _lastLightTaskbar = isLightTaskbar;
+
+        ApplyCurrentIcon();
+    }
+
+    private void ApplyCurrentIcon()
+    {
+        if (!_added) return;
+
+        IntPtr targetIcon = _defaultIcon;
+        IntPtr newDynamicIcon = IntPtr.Zero;
+
+        if (_showBatteryIcon)
+        {
+            newDynamicIcon = BatteryTrayIconRenderer.CreateBatteryIcon(
+                _lastConnected, _lastMode, _lastBattery, _lastLightTaskbar);
+            if (newDynamicIcon != IntPtr.Zero)
+                targetIcon = newDynamicIcon;
+        }
+
+        var nid = new NOTIFYICONDATA
+        {
+            cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATA>(),
+            hWnd = _hwnd,
+            uID = 1,
+            uFlags = NIF_ICON,
+            hIcon = targetIcon
+        };
+        Shell_NotifyIcon(NIM_MODIFY, ref nid);
+
+        if (_dynamicIcon != IntPtr.Zero)
+        {
+            DestroyIcon(_dynamicIcon);
+            _dynamicIcon = IntPtr.Zero;
+        }
+        _dynamicIcon = newDynamicIcon;
+    }
+
     private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
         if (msg == WM_TRAY)
@@ -96,6 +191,16 @@ public sealed class TrayIconService : IDisposable
                 ShowContextMenu();
             }
             return IntPtr.Zero;
+        }
+
+        if (msg == WM_SETTINGCHANGE && _showBatteryIcon && _hasRendered)
+        {
+            bool isLightTaskbar = BatteryTrayIconRenderer.IsSystemLightTaskbar();
+            if (isLightTaskbar != _lastLightTaskbar)
+            {
+                _lastLightTaskbar = isLightTaskbar;
+                ApplyCurrentIcon();
+            }
         }
 
         if (msg == WM_COMMAND)
@@ -121,13 +226,15 @@ public sealed class TrayIconService : IDisposable
         if (menu == IntPtr.Zero) return;
         try
         {
-            AppendMenu(menu, 0, CMD_SHOW, "打开 LT95 Studio");
-            AppendMenu(menu, 0, CMD_SYNC_TIME, "一键同步小屏时间");
-            AppendMenu(menu, 0x0800, 0, string.Empty);
-            AppendMenu(menu, 0, CMD_LIGHT_RAINBOW, "灯光：随波逐流（彩虹）");
-            AppendMenu(menu, 0, CMD_LIGHT_OFF, "灯光：关闭背光");
-            AppendMenu(menu, 0x0800, 0, string.Empty);
-            AppendMenu(menu, 0, CMD_EXIT, "退出 LT95 Studio");
+            AppendMenu(menu, MF_STRING | MF_GRAYED, 0, _statusMenuText);
+            AppendMenu(menu, MF_SEPARATOR, 0, string.Empty);
+            AppendMenu(menu, MF_STRING, CMD_SHOW, "打开 LT95 Studio");
+            AppendMenu(menu, MF_STRING, CMD_SYNC_TIME, "一键同步小屏时间");
+            AppendMenu(menu, MF_SEPARATOR, 0, string.Empty);
+            AppendMenu(menu, MF_STRING, CMD_LIGHT_RAINBOW, "灯光：随波逐流（彩虹）");
+            AppendMenu(menu, MF_STRING, CMD_LIGHT_OFF, "灯光：关闭背光");
+            AppendMenu(menu, MF_SEPARATOR, 0, string.Empty);
+            AppendMenu(menu, MF_STRING, CMD_EXIT, "退出 LT95 Studio");
 
             GetCursorPos(out POINT pt);
             SetForegroundWindow(_hwnd);
@@ -151,6 +258,15 @@ public sealed class TrayIconService : IDisposable
             };
             Shell_NotifyIcon(NIM_DELETE, ref nid);
             _added = false;
+        }
+        if (_dynamicIcon != IntPtr.Zero)
+        {
+            DestroyIcon(_dynamicIcon);
+            _dynamicIcon = IntPtr.Zero;
+        }
+        if (_ownsDefaultIcon && _defaultIcon != IntPtr.Zero)
+        {
+            DestroyIcon(_defaultIcon);
         }
         if (_hwnd != IntPtr.Zero)
         {
@@ -211,6 +327,9 @@ public sealed class TrayIconService : IDisposable
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadImage(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr hIcon);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern bool Shell_NotifyIcon(uint dwMessage, ref NOTIFYICONDATA lpData);
