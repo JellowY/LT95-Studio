@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="LT95Studio.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="LT95 Studio">
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="BaseAlt" />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom Windows 11 Fluent Title Bar -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="16,0,148,0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                <Image Source="ms-appx:///Assets/AppIcon.png" Width="22" Height="22" VerticalAlignment="Center" />
+                <TextBlock Text="LT95 Studio" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
+                <Border CornerRadius="10" Padding="8,2" Background="{ThemeResource SubtleFillColorSecondaryBrush}" VerticalAlignment="Center">
+                    <TextBlock Text="Fluent · WinUI 3" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                <ComboBox x:Name="ProfileCombo" MinWidth="150" Height="30" SelectionChanged="ProfileCombo_SelectionChanged" />
+                <Button ToolTipService.ToolTip="新建配置" Padding="8,5" Click="NewProfileBtn_Click">
+                    <FontIcon Glyph="&#xE710;" FontSize="12" />
+                </Button>
+                <Button ToolTipService.ToolTip="导出当前配置" Padding="8,5" Click="ExportProfileBtn_Click">
+                    <FontIcon Glyph="&#xEDE1;" FontSize="12" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Fluent NavigationView -->
+        <NavigationView
+            x:Name="NavView"
+            Grid.Row="1"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            PaneDisplayMode="Left"
+            OpenPaneLength="236"
+            PaneOpening="NavView_PaneOpening"
+            PaneClosing="NavView_PaneClosing"
+            SelectionChanged="NavView_SelectionChanged">
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="按键改键与 Fn 层" Tag="keymap">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE765;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="RGB 灯光与逐键灯效" Tag="lighting">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE706;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="宏录制与管理" Tag="macro">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE943;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="TFT 彩屏控制" Tag="screen">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7F4;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="系统设置与日志" Tag="settings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <NavigationView.PaneFooter>
+                <Grid>
+                    <!-- Expanded Footer (when NavigationView pane is open) -->
+                    <StackPanel x:Name="ExpandedFooterPanel" Padding="12,8" Spacing="8">
+                        <Border Style="{StaticResource FluentCardStyle}" Padding="10">
+                            <StackPanel Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#FFFBBF24" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="StatusTitleText" Text="正在检测设备..." FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock x:Name="StatusSubText" Text="演示模式（可先编辑配置）" Style="{StaticResource CaptionMutedStyle}" />
+                            </StackPanel>
+                        </Border>
+                        <Button HorizontalAlignment="Stretch" Click="RefreshDeviceBtn_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE72C;" FontSize="12" />
+                                <TextBlock Text="重新检测设备" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Compact Footer (when NavigationView pane is collapsed) -->
+                    <StackPanel x:Name="CompactFooterPanel" Visibility="Collapsed" Padding="4,8" Spacing="6" HorizontalAlignment="Center">
+                        <Border
+                            x:Name="CompactStatusBadge"
+                            Width="36"
+                            Height="36"
+                            CornerRadius="6"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            ToolTipService.ToolTip="正在检测设备...">
+                            <Grid>
+                                <FontIcon Glyph="&#xE765;" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Ellipse
+                                    x:Name="CompactStatusDot"
+                                    Width="8"
+                                    Height="8"
+                                    Fill="#FFFBBF24"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Margin="0,4,4,0" />
+                            </Grid>
+                        </Border>
+                        <Button
+                            Width="36"
+                            Height="36"
+                            Padding="0"
+                            ToolTipService.ToolTip="重新检测设备"
+                            Click="RefreshDeviceBtn_Click">
+                            <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </NavigationView.PaneFooter>
+
+            <Grid>
+                <Frame x:Name="ContentFrame" Padding="20,14,20,16" />
+
+                <!-- Floating Fluent InfoBar Toast -->
+                <InfoBar
+                    x:Name="ToastBar"
+                    IsOpen="False"
+                    IsClosable="True"
+                    VerticalAlignment="Bottom"
+                    HorizontalAlignment="Right"
+                    Margin="20"
+                    MaxWidth="440" />
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>

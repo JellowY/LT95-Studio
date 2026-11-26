@@ -1,0 +1,21 @@
+# Build outputs
+bin/
+obj/
+publish/
+release/
+*.exe
+*.dll
+*.pdb
+
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.cache
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
