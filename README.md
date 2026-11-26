@@ -11,6 +11,16 @@
 
 ---
 
+## 界面预览
+
+### 按键改键与 Fn 层（1:1 物理键盘布局 + 实时连接状态）
+![按键改键与 Fn 层](docs/preview-keymap.jpg)
+
+### RGB 灯光与逐键灯效（20 种内置灯效实时动画预览）
+![RGB 灯光与逐键灯效](docs/preview-lighting.jpg)
+
+---
+
 ## 核心特性
 
 - **Windows 11 原生 Fluent Design**
